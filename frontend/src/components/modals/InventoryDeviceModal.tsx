@@ -1,3 +1,4 @@
+import { DevicePanels } from '@/physical/DevicePanels'
 /**
  * Device Inventory detail — show *and* edit.
  *
@@ -68,6 +69,7 @@ export type { InventoryEntry } from '@/types'
 interface InventoryDeviceModalProps {
   device: InventoryEntry | null
   onClose: () => void
+  onNavigate?: () => void
   onApprove: (device: InventoryEntry) => void
   onHide: (device: InventoryEntry) => void
   onIgnore: (device: InventoryEntry) => void
@@ -293,7 +295,7 @@ function toRackModel(d: InventoryEntry): DeviceRackModel | null {
 const nullable = (v: string) => (v.trim() === '' ? null : v.trim())
 const numeric = (v: string) => (v.trim() === '' ? null : Number(v))
 
-export function InventoryDeviceModal({ device, onClose, onApprove, onHide, onIgnore, onSaved, onDuplicated, onOpenDocumentation }: InventoryDeviceModalProps) {
+export function InventoryDeviceModal({ device, onClose, onNavigate, onApprove, onHide, onIgnore, onSaved, onDuplicated, onOpenDocumentation }: InventoryDeviceModalProps) {
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState<EditForm>(() => (device ? toForm(device) : toForm({} as InventoryEntry)))
   const [properties, setProperties] = useState<NodeProperty[]>(device?.properties ?? [])
@@ -950,6 +952,7 @@ export function InventoryDeviceModal({ device, onClose, onApprove, onHide, onIgn
               proportions and needs the room. Only a device some rack has
               modelled has one — the row owns it, so it is edited here as well as
               from a mount. */}
+          <DevicePanels id={device.id} close={onNavigate ?? onClose} />
           {rackModel && (
             <div className="mt-4">
               <Section title="Rack faceplate" icon={Server}>

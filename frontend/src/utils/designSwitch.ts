@@ -1,3 +1,4 @@
+import { usePhysical } from '@/physical/store'
 import { useCanvasStore } from '@/stores/canvasStore'
 import { useRackStore } from '@/rack/store'
 import type { DesignType } from '@/types'
@@ -11,6 +12,7 @@ import type { DesignType } from '@/types'
  * saved on switch. Rack designs live in their own store, with their own flag.
  */
 export function outgoingDesignDirty(designType: DesignType): boolean {
+  if (designType === 'physical') return usePhysical.getState().dirty
   return designType === 'rack'
     ? useRackStore.getState().hasUnsavedChanges
     : useCanvasStore.getState().hasUnsavedChanges

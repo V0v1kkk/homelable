@@ -1,3 +1,4 @@
+import { usePhysical } from '@/physical/store'
 import { useEffect, useCallback, useMemo, useRef, useState, lazy, Suspense } from 'react'
 import { ReactFlowProvider, type Connection, type Edge } from '@xyflow/react'
 import { type Node } from '@xyflow/react'
@@ -88,6 +89,7 @@ import { DEMO } from '@/demo/mode'
 import { DemoBanner } from '@/demo/DemoBanner'
 import { showDemoNotice } from '@/demo/store'
 
+const Physical = lazy(() => import('@/physical/Physical'))
 const STANDALONE = import.meta.env.VITE_STANDALONE === 'true'
 
 export default function App() {
@@ -102,6 +104,7 @@ export default function App() {
   const isRadialView = useCanvasStore((s) => s.radialView.enabled)
   const openDocId = useDocsStore((s) => s.openDoc?.id ?? null)
   const isRackDesign = activeDesignType === 'rack'
+  const isPhysical = activeDesignType === 'physical'
 
   useStatusPolling()
 
@@ -261,8 +264,8 @@ export default function App() {
 
   useKeyboardShortcuts({
     onSave: () => { void handleSave() },
-    onUndo: undo,
-    onRedo: redo,
+    onUndo: isPhysical ? () => usePhysical.getState().history?.(true) : undo,
+    onRedo: isPhysical ? () => usePhysical.getState().history?.(false) : redo,
     onSearch: () => setSearchOpen(true),
     onShowShortcuts: () => setShortcutsOpen(true),
   })
@@ -583,7 +586,7 @@ export default function App() {
             />
             <div className="flex flex-1 min-h-0">
               <div ref={canvasRef} className="flex-1 min-w-0 h-full">
-                {isRackDesign ? (
+                {isPhysical ? <Suspense fallback={null}><Physical key={activeDesignId} openInventory={openInventoryModal} /></Suspense> : isRackDesign ? (
                   <RackCanvas />
                 ) : isRadialView ? (
                   <RadialCanvas
@@ -606,7 +609,7 @@ export default function App() {
               {/* Rack designs keep the full width for mounted gear — a mount is
                   edited in its own modal — but a selected cable has no plate to
                   double-click, so it gets the rail. */}
-              {isRackDesign
+              {isPhysical ? null : isRackDesign
                 ? <RackCablePanel />
                 : (selectedNodeId || selectedNodeIds.length > 1) && (
                     <DetailPanel

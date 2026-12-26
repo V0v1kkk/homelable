@@ -10,7 +10,7 @@ import type { Port } from './rack'
  *
  * Kept in sync with DESIGN_TYPES in backend/app/schemas/designs.py.
  */
-export type DesignType = 'network' | 'electrical' | 'rack'
+export type DesignType = 'network' | 'electrical' | 'rack' | 'physical'
 
 export interface Design {
   id: string

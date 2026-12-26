@@ -1,3 +1,4 @@
+import { usePhysical } from '@/physical/store'
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import {
   Server, Layers,
@@ -451,6 +452,12 @@ export function DeviceInventoryModal({ open, onClose, highlightId, initialStatus
   // its guests first. Anything else - and a host with no guests in the
   // inventory - goes straight through the normal single-device approve.
   const handleApprove = (device: InventoryEntry) => {
+    if (useDesignStore.getState().activeDesignType === 'physical') {
+      setSelected(null)
+      onClose()
+      usePhysical.getState().add?.(device.id)
+      return
+    }
     const source = guestHostSource(device)
     if (source) { void promptProxmoxChildren(device, source); return }
     return approveDevice(device, false)
@@ -576,6 +583,10 @@ export function DeviceInventoryModal({ open, onClose, highlightId, initialStatus
   }
 
   const handleBulkApprove = async () => {
+    if (useDesignStore.getState().activeDesignType === 'physical') {
+      toast.info('Use From Inventory to place devices on the physical canvas')
+      return
+    }
     const rackIds = new Set(devices.filter(isRackDevice).map((d) => d.id))
     const ids = [...selectedIds].filter((id) => !rackIds.has(id))
     const skippedRack = selectedIds.size - ids.length
@@ -1008,6 +1019,7 @@ export function DeviceInventoryModal({ open, onClose, highlightId, initialStatus
 
       <InventoryDeviceModal
         device={selected}
+        onNavigate={() => { setSelected(null); onClose() }}
         onClose={() => setSelected(null)}
         onOpenDocumentation={
           onOpenDocumentation &&
@@ -1020,6 +1032,11 @@ export function DeviceInventoryModal({ open, onClose, highlightId, initialStatus
         onHide={handleHide}
         onIgnore={handleIgnore}
         onSaved={(saved) => {
+          const { layout } = usePhysical.getState()
+          if (layout.panels.some(p => p.inventoryId === saved.id)) {
+            usePhysical.setState({ layout: { ...layout, panels: layout.panels.map(p =>
+              p.inventoryId === saved.id ? { ...p, name: deviceLabel(saved) } : p) } })
+          }
           // Patch in place rather than refetch: the grid keeps its scroll
           // position and the open detail modal keeps showing the same device.
           setDevices((prev) => prev.map((d) => (d.id === saved.id ? saved : d)))

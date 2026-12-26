@@ -1,3 +1,4 @@
+import { usePhysical } from '@/physical/store'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { DEFAULT_RADIAL_VIEW, parseRadialView, serializeRadialView } from '@/utils/radialView'
 import { toast } from 'sonner'
@@ -67,6 +68,9 @@ function applyCanvas(
 export function useDesignCanvas({ standalone, isAuthenticated }: Options) {
   const activeDesignId = useDesignStore((s) => s.activeDesignId)
   const isRackDesign = useDesignStore((s) => s.activeDesignType) === 'rack'
+  const isPhysical = useDesignStore((s) => s.activeDesignType) === 'physical'
+  const physicalDirty = usePhysical((s) => s.dirty)
+  const physicalSeq = usePhysical((s) => s.seq)
   const canvasDirty = useCanvasStore((s) => s.hasUnsavedChanges)
   const editSeq = useCanvasStore((s) => s.editSeq)
   const rackDirty = useRackStore((s) => s.hasUnsavedChanges)
@@ -91,6 +95,11 @@ export function useDesignCanvas({ standalone, isAuthenticated }: Options) {
     const saveDesignId = designId ?? useDesignStore.getState().activeDesignId
     const done = (message: string) => { if (!options?.silent) toast.success(message) }
     try {
+      if (saveDesignId && designTypeOf(saveDesignId) === 'physical') {
+        const ok = await usePhysical.getState().save(saveDesignId)
+        if (ok) done('Physical canvas saved')
+        return ok
+      }
       if (designTypeOf(saveDesignId) === 'rack') {
         // Named explicitly: the store refuses rather than write under another design.
         const ok = await useRackStore.getState().save(saveDesignId)
@@ -165,6 +174,15 @@ export function useDesignCanvas({ standalone, isAuthenticated }: Options) {
 
   /** Load whichever canvas the design holds; a rack design has its own store and endpoints. */
   const loadDesign = useCallback(async (designId: string) => {
+    if (designTypeOf(designId) === 'physical') {
+      try {
+        if (await usePhysical.getState().load(designId)) loaded(designId, false)
+      } catch {
+        setLoadError(true)
+        toast.error('Could not load physical canvas')
+      }
+      return
+    }
     if (designTypeOf(designId) === 'rack') {
       await useRackStore.getState().loadDesign(designId)
       loaded(designId, false)
@@ -262,10 +280,10 @@ export function useDesignCanvas({ standalone, isAuthenticated }: Options) {
   useAutosave({
     enabled: autosave.enabled,
     delaySeconds: autosave.delay,
-    hasUnsavedChanges: isRackDesign ? rackDirty : canvasDirty,
+    hasUnsavedChanges: isPhysical ? physicalDirty : isRackDesign ? rackDirty : canvasDirty,
     designId: loadedDesignId,
     // Re-armed by real edits only: status polling churns the node arrays.
-    changeSignals: [isRackDesign ? rackEditSeq : editSeq],
+    changeSignals: [isPhysical ? physicalSeq : isRackDesign ? rackEditSeq : editSeq],
     getLiveDesignId: () => loadedDesignIdRef.current,
     onSave: (designId) => { void latest.current.save(designId, { silent: true }) },
   })

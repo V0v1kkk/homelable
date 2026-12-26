@@ -13,6 +13,7 @@ import { DemoInlineNote } from '@/demo/DemoInlineNote'
 const CANVAS_KINDS: { value: DesignType; label: string; hint: string }[] = [
   { value: 'network', label: 'Diagram', hint: 'Nodes and links on a free canvas' },
   { value: 'rack', label: 'Rack', hint: 'Racks, mounted gear and patching' },
+  { value: 'physical', label: 'Physical', hint: 'Device panels, ports and cables' },
 ]
 
 export interface DesignFormData {
@@ -168,7 +169,7 @@ export function DesignModal({
           {canPickKind && !fromExisting && (
             <div className="space-y-1.5">
               <Label>Kind</Label>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-3 gap-1.5">
                 {CANVAS_KINDS.map((kind) => {
                   const selected = kind.value === designType
                   return (
@@ -189,9 +190,6 @@ export function DesignModal({
                     </button>
                   )
                 })}
-                {import.meta.env.VITE_STANDALONE === "true" && (
-                  <a className="col-span-2 rounded-md border border-border p-2 text-xs text-primary" href="?physical" target="_blank" rel="noopener noreferrer">Physical · Rear panels and cables (local preview) ↗</a>
-                )}
               </div>
             </div>
           )}

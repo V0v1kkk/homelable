@@ -30,7 +30,7 @@ function toCableType(edgeType: string | undefined): CableType {
  * whole import, since this only ever seeds an optional starting point.
  */
 export async function loadNetworkLinks(designs: Design[]): Promise<NetworkLinkHint[]> {
-  const sources = designs.filter((d) => d.design_type !== 'rack')
+  const sources = designs.filter((d) => d.design_type !== 'rack' && d.design_type !== 'physical')
   const hints: NetworkLinkHint[] = []
   const seen = new Set<string>()
 

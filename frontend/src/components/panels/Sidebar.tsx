@@ -1,3 +1,4 @@
+import { usePhysical } from '@/physical/store'
 import { useState, useCallback, useEffect } from 'react'
 import { Plus, Save, ScanLine, ChevronLeft, ChevronRight, LayoutDashboard, Clock, Square, Settings, LogOut, Download, Type, PlusCircle, Pencil, Trash2, ChevronUp, ChevronDown, Rows3, BookOpen, Loader2, List } from 'lucide-react'
 import { Logo } from '@/components/ui/Logo'
@@ -45,6 +46,8 @@ export function Sidebar({ onAddNode, onAddGroupRect, onAddText, onAddLegend, onS
   const view = useUiStore((s) => s.view)
   const setView = useUiStore((s) => s.setView)
   const isRack = activeDesignType === 'rack'
+  const isPhysical = useDesignStore((s) => s.activeDesignType) === 'physical'
+  const physicalDirty = usePhysical((s) => s.dirty)
   const [designSwitcherOpen, setDesignSwitcherOpen] = useState(false)
   const [designModal, setDesignModal] = useState<{ mode: 'create' | 'edit'; design?: Design } | null>(null)
   // Bumped on every open so the modal remounts and re-seeds its local state from
@@ -57,7 +60,7 @@ export function Sidebar({ onAddNode, onAddGroupRect, onAddText, onAddLegend, onS
   // Drives the Scan History spinner: a run is visible without opening the modal.
   const scanRunning = useScanRunning()
   const openDeviceEditor = useRackStore((s) => s.openDeviceEditor)
-  const hasUnsavedChanges = isRack ? rackDirty : canvasDirty
+  const hasUnsavedChanges = isPhysical ? physicalDirty : isRack ? rackDirty : canvasDirty
 
   const handleLogout = useCallback(async () => {
     try {
@@ -336,7 +339,7 @@ export function Sidebar({ onAddNode, onAddGroupRect, onAddText, onAddLegend, onS
 
       {/* Stats footer — hidden in standalone (no scan / live status to count) */}
       {!collapsed && isRack && <RackStats />}
-      {!collapsed && !isRack && SHOW_BACKEND_FEATURES && (
+      {!collapsed && !isRack && !isPhysical && SHOW_BACKEND_FEATURES && (
         <div className="px-3 py-2 border-t border-border text-xs text-muted-foreground space-y-0.5">
           <div className="flex justify-between">
             <span>Total</span>
@@ -355,7 +358,9 @@ export function Sidebar({ onAddNode, onAddGroupRect, onAddText, onAddLegend, onS
 
       {/* Actions */}
       <div className="flex flex-col gap-0.5 p-2 border-t border-border">
-        {isRack ? (
+        {isPhysical ? (
+          <SidebarItem icon={Plus} label="Add Device" collapsed={collapsed} onClick={() => usePhysical.getState().add?.()} />
+        ) : isRack ? (
           <SidebarItem icon={Plus} label="Add Device" collapsed={collapsed} onClick={() => openDeviceEditor()} />
         ) : (
           <>
@@ -365,10 +370,10 @@ export function Sidebar({ onAddNode, onAddGroupRect, onAddText, onAddLegend, onS
             {onAddLegend && <SidebarItem icon={List} label="Add Legend" collapsed={collapsed} onClick={onAddLegend} />}
           </>
         )}
-        {SHOW_BACKEND_FEATURES && !isRack && <SidebarItem icon={ScanLine} label="Scan Network" collapsed={collapsed} onClick={handleScan} dataTour="scan-network" />}
+        {SHOW_BACKEND_FEATURES && !isRack && !isPhysical && <SidebarItem icon={ScanLine} label="Scan Network" collapsed={collapsed} onClick={handleScan} dataTour="scan-network" />}
         {/* One entry for every import source — the list grows with each new
             integration and four near-identical links crowded the rail. */}
-        {SHOW_BACKEND_FEATURES && !isRack && <SidebarItem icon={Download} label="Import from…" collapsed={collapsed} onClick={onOpenImports} dataTour="imports" />}
+        {SHOW_BACKEND_FEATURES && !isRack && !isPhysical && <SidebarItem icon={Download} label="Import from…" collapsed={collapsed} onClick={onOpenImports} dataTour="imports" />}
         <SidebarItem
           icon={Save}
           label={isRack ? 'Save Rack' : 'Save Canvas'}

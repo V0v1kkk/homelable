@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { ReactFlowProvider, useReactFlow } from '@xyflow/react'
 import { Button } from '@/components/ui/button'
 import { isTypingTarget } from '@/utils/keyboard'
-import { Inventory } from './Inventory'
+import { DeviceInventoryModal } from '@/components/modals/DeviceInventoryModal'
+import { scanApi } from '@/api/client'
+import { useDesignStore } from '@/stores/designStore'
+import { fetchPanel, local, usePhysical, type DevicePanel } from './store'
 import { Inspector } from './Parts'
 import { Lock, LockOpen, Trash2, Cable, Plus, Redo2, RotateCw, Undo2, X } from 'lucide-react'
 import { generateUUID } from '@/utils/uuid'
@@ -11,7 +14,6 @@ import {
   locked,
   colors,
   endpoint,
-  example,
   kinds,
   patch,
   remove,
@@ -26,27 +28,20 @@ import {
 import { Connector } from './Connector'
 import './physical.css'
 
-const drawing = new URLSearchParams(location.search).get('physical')
-const key = 'homelable.physical.preview.v1' + (drawing ? '/' + drawing : '')
-function initial(storageKey = key): Layout {
-  try {
-    const saved = localStorage.getItem(storageKey)
-    if (saved) return JSON.parse(saved)
-  } catch {
-    /* Storage may be disabled in private browsing. */
-  }
-  return example()
-}
-
-function Editor() {
+type Props = { openInventory: (id: string) => void }
+function Editor({ openInventory }: Props) {
   const flow = useReactFlow()
   const [filter, setFilter] = useState('All')
-  const [reading, read] = useState<string>()
-  const [layout, setLayout] = useState(initial)
+
+  const layout = usePhysical((s) => s.layout)
+  const setLayout = usePhysical((s) => s.change)
+  const pick = usePhysical((s) => s.pick)
+  const focus = usePhysical((s) => s.focus)
+  const closePicker = () => usePhysical.setState({ pick: false })
   const [selected, setSelected] = useState('')
   const [pending, setPending] = useState<End>()
   const [message, setMessage] = useState('')
-  const [saved, setSaved] = useState(true)
+
   const [past, setPast] = useState<Layout[]>([])
   const [future, setFuture] = useState<Layout[]>([])
   const start = useRef<Layout | null>(null)
@@ -61,18 +56,6 @@ function Editor() {
   const wire = layout.wires.find((w) => w.id === selected)
   const current = wireAt(layout, selected)
   const source = pending && endpoint(layout, pending)
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      try {
-        localStorage.setItem(key, JSON.stringify(layout))
-        setSaved(true)
-      } catch {
-        setSaved(false)
-      }
-    }, 0)
-    return () => clearTimeout(timer)
-  }, [layout])
 
   function select(id: string) {
     setMessage('')
@@ -98,7 +81,7 @@ function Editor() {
   }
   useEffect(() => {
     function shortcuts(e: KeyboardEvent) {
-      if (isTypingTarget(e) || e.defaultPrevented) return
+      if (pick || document.querySelector('[role=dialog]') || isTypingTarget(e) || e.defaultPrevented) return
       if (e.key === 'Escape') select('')
       if (selected && !e.repeat && (e.key === 'Delete' || e.key === 'Backspace')) {
         e.preventDefault()
@@ -159,19 +142,53 @@ function Editor() {
     },
   }
 
-  function addPanel() {
+  async function placeDevice(id: string) {
+    if (layout.patchOnly) {
+      setMessage('Unlock layout to place a device')
+      closePicker()
+      return
+    }
+    closePicker()
+    const previous = layout.panels.find((p) => p.inventoryId === id)
+    if (previous) {
+      void flow.fitView({ nodes: [{ id: previous.id }], padding: 0.3 })
+      select(previous.id)
+      return
+    }
+    try {
+      const device = await fetchPanel(id)
+      if (usePhysical.getState().layout === layout) addPanel(device)
+    } catch {
+      setMessage('Could not load device')
+    }
+  }
+  async function createDevice() {
+    const name = window.prompt('Name for the new Inventory device')?.trim()
+    if (!name) return
+    try {
+      const { data } = await scanApi.createPending({ hostname: name })
+      await placeDevice(data.id)
+    } catch {
+      setMessage('Could not create Inventory device')
+    }
+  }
+  function addPanel(device?: DevicePanel) {
     const rect = board.current?.getBoundingClientRect()
     if (!rect) return
     const center = flow.screenToFlowPosition({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 })
+    const model: Partial<DevicePanel> = { ...device }
+    delete model.designs
     const p: Panel = {
       id: generateUUID(),
-      name: 'Device ' + (layout.panels.length + 1),
+      name: device?.name ?? 'Symbol ' + (layout.panels.length + 1),
       x: center.x - 160,
       y: center.y - 120,
       width: 320,
       height: 240,
-      ports: [],
+      ports: device?.ports ?? [],
+      ...model,
     }
+
     while (layout.panels.some((other) => other.x === p.x && other.y === p.y)) {
       p.x += 30
       p.y += 30
@@ -179,6 +196,31 @@ function Editor() {
     commit({ ...layout, panels: [...layout.panels, p] })
     select(p.id)
   }
+  useEffect(() => {
+    usePhysical.setState({
+      history: travel,
+      add: (id) => {
+        if (id) void placeDevice(id)
+        else if (local) addPanel()
+        else usePhysical.setState({ pick: true })
+      },
+    })
+    return () => {
+      usePhysical.setState({ history: undefined, add: undefined })
+    }
+  })
+  useEffect(() => {
+    if (!focus) return
+    const target = layout.panels.find((p) => p.inventoryId === focus)
+    const frame = requestAnimationFrame(() => {
+      if (target) {
+        setSelected(target.id)
+        void flow.fitView({ nodes: [{ id: target.id }], padding: 0.3 })
+      }
+      usePhysical.setState({ focus: undefined })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [focus, layout, flow])
   function addPort(kind: Kind) {
     if (!panel) return
     const spot = vacant(panel)
@@ -197,31 +239,13 @@ function Editor() {
     const found = endpoint(layout, end)
     return found ? found.panel.name + ' / ' + found.port.label : '—'
   }
-  function reset() {
-    commit(initial(key + '.example'))
-    select('')
-    setTimeout(() => void flow.fitView({ padding: 0.12 }), 100)
-  }
   return (
     <main className="physical">
-      {reading !== undefined && (
-        <Inventory
-          layout={layout}
-          initial={reading}
-          close={() => read(undefined)}
-          commit={commit}
-          select={select}
-        />
+      {pick && !local && (
+        <DeviceInventoryModal open onClose={closePicker} onPick={(d) => void placeDevice(d.id)} />
       )}
       <nav>
-        <a href="./" title="HomeLable">
-          <img src="./favicon.svg" width="27" alt="HomeLable" />
-        </a>
         <strong>Physical</strong>
-        <small>{saved ? 'Local preview' : 'Storage unavailable'}</small>
-        <button className="book" onClick={() => read(panel?.id ?? '')}>
-          Inventory
-        </button>
         <select
           aria-label="Cable layer"
           value={filter}
@@ -263,9 +287,18 @@ function Editor() {
           {layout.patchOnly ? <Lock size={16} /> : <LockOpen size={16} />}
           {layout.patchOnly ? 'Unlock layout' : 'Lock layout'}
         </button>
-        <button onClick={reset}>Reset example</button>
-        <button className="accent" disabled={layout.patchOnly} onClick={addPanel}>
-          <Plus size={16} /> Device
+        {!local && (
+          <button disabled={layout.patchOnly} onClick={() => addPanel()}>
+            + Symbol
+          </button>
+        )}
+        {!local && (
+          <button disabled={layout.patchOnly} onClick={() => void createDevice()}>
+            + New device
+          </button>
+        )}
+        <button className="accent" disabled={layout.patchOnly} onClick={() => usePhysical.getState().add?.()}>
+          <Plus size={16} /> {local ? 'Device' : 'From Inventory'}
         </button>
       </nav>
       <div className="board" ref={board}>
@@ -298,14 +331,25 @@ function Editor() {
             <>
               <input
                 aria-label="Device name"
-                disabled={fixed || !!part || !!port}
+                disabled={!!panel.inventoryId || fixed || !!part || !!port}
                 maxLength={64}
                 value={panel.name}
                 onChange={(e) => change({ ...panel, name: e.target.value })}
               />
-              <button className="tool" onClick={() => read(panel.id)}>
-                Device details
-              </button>
+              {panel.inventoryId && (
+                <>
+                  <button
+                    className="tool"
+                    onClick={() => panel.inventoryId && openInventory(panel.inventoryId)}
+                  >
+                    Device details
+                  </button>
+                  <p className="text-xs text-amber-300">
+                    Panel and port edits apply to all canvases using this device. Moving it only affects this
+                    canvas.
+                  </p>
+                </>
+              )}
               {port && (
                 <>
                   <div className="section-title">
@@ -465,10 +509,13 @@ function Editor() {
   )
 }
 
-export default function Physical() {
+export default function Physical(props: Props) {
+  const active = useDesignStore((s) => s.activeDesignId)
+  const id = usePhysical((s) => s.id)
+  if (!id || active !== id) return null
   return (
     <ReactFlowProvider>
-      <Editor />
+      <Editor {...props} />
     </ReactFlowProvider>
   )
 }

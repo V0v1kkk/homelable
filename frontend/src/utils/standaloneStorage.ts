@@ -278,6 +278,8 @@ export function copyDesign(sourceId: string, name: string, icon?: string | null)
     // JSON round-trip is enough to detach the copy from the source.
     saveCanvas(design.id, JSON.parse(JSON.stringify(source)) as StandaloneCanvas)
   }
+  const physical = localStorage.getItem("homelable_physical:" + sourceId)
+  if (physical) localStorage.setItem("homelable_physical:" + design.id, physical)
   const sourceRack = loadRackCanvas(sourceId)
   if (sourceRack) {
     saveRackCanvas(design.id, JSON.parse(JSON.stringify(sourceRack)) as StandaloneRackCanvas)
@@ -307,6 +309,7 @@ export function reorderDesigns(ids: string[]): void {
 export function deleteDesign(id: string): void {
   writeDesigns(listDesigns().filter((d) => d.id !== id))
   localStorage.removeItem(canvasKey(id))
+  localStorage.removeItem("homelable_physical:" + id)
   localStorage.removeItem(rackKey(id))
 }
 

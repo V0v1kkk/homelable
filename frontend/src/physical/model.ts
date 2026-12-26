@@ -30,7 +30,8 @@ export type Panel = Point &
   Appearance & { parts?: Part[]; locked?: boolean } & {
     id: string
     name: string
-    notes?: string
+    inventoryId?: string
+    revision?: string
     width: number
     height: number
     ports: Socket[]
@@ -41,8 +42,7 @@ export type Wire = Pick<Cable, 'id' | 'from' | 'to' | 'color'> & {
   power?: boolean
   viaY?: number
 }
-export type RecordCard = { id: string; name: string; notes: string }
-export type Layout = { records?: RecordCard[]; patchOnly?: boolean; panels: Panel[]; wires: Wire[] }
+export type Layout = { patchOnly?: boolean; panels: Panel[]; wires: Wire[] }
 export type End = Wire['from']
 export const colors = ['#51b5ff', '#32dfb0', '#ffb452', '#b69bff', '#ff788c', '#eff4ff']
 

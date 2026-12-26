@@ -1,3 +1,4 @@
+import { usePhysical } from '@/physical/store'
 import { useEffect, useRef, useState } from 'react'
 import { Save, LayoutDashboard, ChevronDown, Download, Palette, Undo2, Redo2, HelpCircle, FileDown, Upload, Eye, Snowflake } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -30,8 +31,10 @@ interface ToolbarProps {
 export function Toolbar({ onSave, onAutoLayout, onExport, onChangeStyle, onUndo, onRedo, onShortcuts, onExportYaml, onImportYaml, onViewOnly }: ToolbarProps) {
   const { hasUnsavedChanges: canvasDirty, past, future, radialView, setRadialView } = useCanvasStore()
   const isRack = useDesignStore((s) => s.activeDesignType) === 'rack'
+  const isPhysical = useDesignStore((s) => s.activeDesignType) === 'physical'
+  const physicalDirty = usePhysical((s) => s.dirty)
   const rackDirty = useRackStore((s) => s.hasUnsavedChanges)
-  const hasUnsavedChanges = isRack ? rackDirty : canvasDirty
+  const hasUnsavedChanges = isPhysical ? physicalDirty : isRack ? rackDirty : canvasDirty
   // Strictly true: anything else (an unset view) is the free canvas.
   const isRadial = radialView?.enabled === true
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -53,7 +56,7 @@ export function Toolbar({ onSave, onAutoLayout, onExport, onChangeStyle, onUndo,
       <Logo size={28} showText={true} />
       <div className="flex-1" />
       {/* Undo/redo are canvas history; the rack canvas has none yet. */}
-      {!isRack && (
+      {!isRack && !isPhysical && (
         <>
           <Button
             size="sm" variant="ghost"
@@ -77,7 +80,7 @@ export function Toolbar({ onSave, onAutoLayout, onExport, onChangeStyle, onUndo,
       )}
       <div className="w-px h-4 bg-border mx-1" />
       {isRack && <RackToolbarActions />}
-      {!isRack && (
+      {!isRack && !isPhysical && (
       <>
       <Button
         size="sm" variant="ghost"
@@ -115,13 +118,13 @@ export function Toolbar({ onSave, onAutoLayout, onExport, onChangeStyle, onUndo,
       {/* Live view reads backend/localStorage canvas; pointless in standalone
           where the editor already shows the only (localStorage) copy. Rack
           canvases have no live view yet. */}
-      {(!STANDALONE || DEMO) && !isRack && (
+      {(!STANDALONE || DEMO) && !isRack && !isPhysical && (
         <Button size="sm" variant="ghost" className="gap-1.5 text-muted-foreground hover:text-foreground cursor-pointer hover:bg-secondary" onClick={onViewOnly} title="Open read-only live view of this canvas">
           <Eye size={14} /> View
         </Button>
       )}
       {/* Discovered links read the backend inventory; rack cables are not edges. */}
-      {!STANDALONE && !isRack && <LinkReviewButton />}
+      {!STANDALONE && !isRack && !isPhysical && <LinkReviewButton />}
       {DEMO && <DemoToolbarButtons isRack={isRack} />}
       <GitSyncButton
         unsaved={hasUnsavedChanges}
