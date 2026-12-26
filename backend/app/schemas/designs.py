@@ -7,7 +7,7 @@ from pydantic import BaseModel, field_validator
 # palette and node set — the icon drives their presentation. "rack" is a genuinely
 # different renderer (racks, mounted gear, port-to-port cables), so the frontend
 # does branch on this field.
-DESIGN_TYPES = {"network", "electrical", "rack"}
+DESIGN_TYPES = {"network", "electrical", "rack", "physical"}
 
 
 class DesignCreate(BaseModel):

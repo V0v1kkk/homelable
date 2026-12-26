@@ -16,10 +16,11 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 
+from fastapi import HTTPException
 from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import Document, InventoryDevice, InventoryDeviceLink, Node, RackDevice
+from app.db.models import Document, InventoryDevice, InventoryDeviceLink, Node, PhysicalModel, RackDevice
 from app.services.discovery_sources import add_source
 from app.services.inventory_sync import (
     VIEW_LISTS,
@@ -282,6 +283,8 @@ async def merge_devices(
         }
 
     loser_ids = [row.id for row in losers]
+    if await db.scalar(select(PhysicalModel.device_id).where(PhysicalModel.device_id.in_(loser_ids))):
+        raise HTTPException(409, "Keep the device with the physical panel as the survivor")
     # Oldest first: the oldest sighting fills a gap.
     for loser in sorted(losers, key=lambda d: (_naive(d.discovered_at), d.id)):
         for field in _FILL_SCALARS:
@@ -425,7 +428,12 @@ async def reconcile_duplicates(db: AsyncSession) -> int:
 
     merged = 0
     for group in _auto_groups(list(rows)):
-        winner = _pick_winner(group)
+        # Never discard a hand-modelled panel during automatic reconciliation.
+        ids = [row.id for row in group]
+        modeled = set(await db.scalars(select(PhysicalModel.device_id).where(PhysicalModel.device_id.in_(ids))))
+        if len(modeled) > 1:
+            continue
+        winner = next((row for row in group if row.id in modeled), None) or _pick_winner(group)
         result = await merge_devices(
             db, winner, [row for row in group if row is not winner], dedupe_nodes=False
         )

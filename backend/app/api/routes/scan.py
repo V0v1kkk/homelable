@@ -16,6 +16,8 @@ from app.db.models import (
     Document,
     InventoryDevice,
     InventoryDeviceLink,
+    PhysicalModel,
+    PhysicalPlacement,
     RackDevice,
     ScanRun,
 )
@@ -427,6 +429,7 @@ async def clear_pending(
     # off, so deleting it would leave the mount pointing at a row that is gone.
     mounted = select(RackDevice.device_id).where(RackDevice.device_id.is_not(None))
     clearable = (InventoryDevice.status == "pending") & InventoryDevice.id.not_in(mounted)
+    clearable = clearable & InventoryDevice.id.not_in(select(PhysicalModel.device_id))
     # By subquery: the UPDATE takes the write lock, so it unlinks exactly what the DELETE removes.
     pending = select(InventoryDevice.id).where(clearable)
     await db.execute(
@@ -456,6 +459,11 @@ async def delete_pending(
     if mounted:
         raise HTTPException(status_code=409, detail="Device is mounted in a rack")
 
+    if await db.scalar(select(PhysicalPlacement.design_id).where(PhysicalPlacement.device_id == device_id)):
+        raise HTTPException(409, "Device is on a physical canvas")
+    model = await db.get(PhysicalModel, device_id)
+    if model:
+        await db.delete(model)
     await unlink_documents(db, device_ids=[device.id])
     await db.delete(device)
     await db.commit()
@@ -654,6 +662,11 @@ async def ignore_device(
     device = await db.get(InventoryDevice, device_id)
     if not device:
         raise HTTPException(status_code=404, detail="Device not found")
+    if await db.scalar(select(PhysicalPlacement.design_id).where(PhysicalPlacement.device_id == device_id)):
+        raise HTTPException(409, "Device is on a physical canvas")
+    model = await db.get(PhysicalModel, device_id)
+    if model:
+        await db.delete(model)
     await unlink_documents(db, device_ids=[device.id])
     await db.delete(device)
     await db.commit()

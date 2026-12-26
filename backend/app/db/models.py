@@ -366,3 +366,30 @@ class DocumentRevision(Base):
     body: Mapped[str] = mapped_column(Text, nullable=False, default="")
     reason: Mapped[str] = mapped_column(String, nullable=False, default="edit")
     saved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class PhysicalModel(Base):
+    """Reusable rear panel. The device owns its identity and descriptive fields."""
+
+    __tablename__ = "physical_models"
+    device_id: Mapped[str] = mapped_column(ForeignKey("device_inventory.id", ondelete="CASCADE"), primary_key=True)
+    revision: Mapped[str] = mapped_column(default=_uuid)
+    body: Mapped[dict[str, Any]] = mapped_column(JSON)
+    __mapper_args__ = {"version_id_col": revision, "version_id_generator": lambda _: _uuid()}
+
+
+class PhysicalScene(Base):
+    """Placement ids are local to the scene, so copies can reuse the wiring."""
+
+    __tablename__ = "physical_scenes"
+    design_id: Mapped[str] = mapped_column(ForeignKey("designs.id", ondelete="CASCADE"), primary_key=True)
+    revision: Mapped[str] = mapped_column(default=_uuid)
+    wiring: Mapped[dict[str, Any]] = mapped_column(JSON)
+    __mapper_args__ = {"version_id_col": revision, "version_id_generator": lambda _: _uuid()}
+
+
+class PhysicalPlacement(Base):
+    __tablename__ = "physical_placements"
+    design_id: Mapped[str] = mapped_column(ForeignKey("designs.id", ondelete="CASCADE"), primary_key=True)
+    device_id: Mapped[str] = mapped_column(ForeignKey("device_inventory.id"), primary_key=True)
+    position: Mapped[dict[str, Any]] = mapped_column(JSON)

@@ -6,7 +6,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import InventoryDevice, Node
+from app.db.models import InventoryDevice, Node, PhysicalPlacement
 
 
 def _newest(values: list[datetime]) -> datetime | None:
@@ -29,13 +29,17 @@ async def with_canvas_counts(db: AsyncSession, devices: list[InventoryDevice]) -
             .where(Node.design_id.isnot(None), Node.device_id.isnot(None))
         )
     ).all()
+    placements = await db.execute(select(PhysicalPlacement.device_id, PhysicalPlacement.design_id))
+    physical: dict[str, set[str]] = {}
+    for device_id, design_id in placements:
+        physical.setdefault(device_id, set()).add(design_id)
     by_device: dict[str, list[Any]] = {}
     for row in rows:
         by_device.setdefault(row.device_id, []).append(row)
 
     for d in devices:
         matched = by_device.get(d.id, [])
-        d.canvas_count = len({m.design_id for m in matched})
+        d.canvas_count = len({m.design_id for m in matched} | physical.get(d.id, set()))
         d.node_created_at = _oldest([m.created_at for m in matched])
         d.node_last_modified = _newest([m.updated_at for m in matched])
         # Observations of the device, not of any one drawing of it.

@@ -2,12 +2,12 @@ import uuid
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
 from app.db.database import get_db
-from app.db.models import CanvasState, Design, Edge, Node, Rack, RackCable, RackDevice
+from app.db.models import CanvasState, Design, Edge, Node, PhysicalPlacement, PhysicalScene, Rack, RackCable, RackDevice
 from app.schemas.designs import (
     DesignCopy,
     DesignCreate,
@@ -166,6 +166,13 @@ async def copy_design(
             )
         )
 
+    scene = await db.get(PhysicalScene, source_id)
+    if scene:
+        db.add(PhysicalScene(design_id=new_design.id, wiring=scene.wiring))
+        rows = await db.scalars(select(PhysicalPlacement).where(PhysicalPlacement.design_id == source_id))
+        for pl in rows:
+            db.add(PhysicalPlacement(design_id=new_design.id, device_id=pl.device_id, position=pl.position))
+
     # Copy the rack canvas, if the source has one. Racks, mounted gear and patches
     # all get new ids; the inventory / node links are carried over untouched, since
     # a copy documents the same hardware.
@@ -321,5 +328,7 @@ async def delete_design(
     await unlink_documents(db, node_ids=[n.id for n in nodes], design_ids=[design_id])
     for n in nodes:
         await db.delete(n)
+    await db.execute(delete(PhysicalPlacement).where(PhysicalPlacement.design_id == design_id))
+    await db.execute(delete(PhysicalScene).where(PhysicalScene.design_id == design_id))
     await db.delete(design)
     await db.commit()
