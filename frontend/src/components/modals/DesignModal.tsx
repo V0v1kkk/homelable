@@ -189,6 +189,9 @@ export function DesignModal({
                     </button>
                   )
                 })}
+                {import.meta.env.VITE_STANDALONE === "true" && (
+                  <a className="col-span-2 rounded-md border border-border p-2 text-xs text-primary" href="?physical" target="_blank" rel="noopener noreferrer">Physical · Rear panels and cables (local preview) ↗</a>
+                )}
               </div>
             </div>
           )}

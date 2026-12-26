@@ -1,4 +1,4 @@
-import { StrictMode } from 'react'
+import { StrictMode, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
@@ -16,15 +16,14 @@ installInterfaceTheme()
 // Before the first render too: the pages read their canvases as they mount.
 if (DEMO) seedDemo()
 
-// Three pages share one bundle: the app, the read-only canvas, and the
-// read-only documentation. Which one boots is decided by the path alone, before
-// any store or session exists.
+const Physical = lazy(() => import('./physical/Physical'))
+const isPhysical = import.meta.env.VITE_STANDALONE === 'true' && new URLSearchParams(location.search).has('physical')
 const isLiveView = isLiveViewPath(window.location.pathname)
 const isDocsView = isDocsViewPath(window.location.pathname)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {isLiveView ? <LiveView /> : isDocsView ? <PublicDocs /> : <App />}
+    {isLiveView ? <LiveView /> : isDocsView ? <PublicDocs /> : isPhysical ? <Suspense fallback={null}><Physical /></Suspense> : <App />}
     {DEMO && <DemoLayer />}
   </StrictMode>,
 )

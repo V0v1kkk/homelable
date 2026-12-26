@@ -1,0 +1,351 @@
+import { useEffect, useRef, useState } from 'react'
+import { ReactFlowProvider, useReactFlow } from '@xyflow/react'
+import { Cable, Plus, Redo2, RotateCw, Undo2, X } from 'lucide-react'
+import { generateUUID } from '@/utils/uuid'
+import { Canvas, type Actions } from './Canvas'
+import {
+  colors,
+  endpoint,
+  example,
+  kinds,
+  patch,
+  remove,
+  vacant,
+  wireAt,
+  type End,
+  type Kind,
+  type Layout,
+  type Panel,
+  type Wire,
+} from './model'
+import { Connector } from './Connector'
+import './physical.css'
+
+const key = 'homelable.physical.preview.v1'
+function initial(storageKey = key): Layout {
+  try {
+    const saved = localStorage.getItem(storageKey)
+    if (saved) return JSON.parse(saved)
+  } catch {
+    /* Storage may be disabled in private browsing. */
+  }
+  return example()
+}
+
+function Editor() {
+  const flow = useReactFlow()
+  const [layout, setLayout] = useState(initial)
+  const [selected, setSelected] = useState('')
+  const [pending, setPending] = useState<End>()
+  const [message, setMessage] = useState('')
+  const [saved, setSaved] = useState(true)
+  const [past, setPast] = useState<Layout[]>([])
+  const [future, setFuture] = useState<Layout[]>([])
+  const start = useRef<Layout | null>(null)
+  const board = useRef<HTMLDivElement>(null)
+  const panel = layout.panels.find((p) => p.id === selected || p.ports.some((q) => q.id === selected))
+  const port = panel?.ports.find((q) => q.id === selected)
+  const wire = layout.wires.find((w) => w.id === selected)
+  const current = wireAt(layout, selected)
+  const source = pending && endpoint(layout, pending)
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(key, JSON.stringify(layout))
+        setSaved(true)
+      } catch {
+        setSaved(false)
+      }
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [layout])
+
+  function select(id: string) {
+    setMessage('')
+    setSelected(id)
+    setPending(undefined)
+  }
+  useEffect(() => {
+    function escape(e: KeyboardEvent) {
+      if (e.key === 'Escape') select('')
+    }
+    window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
+  }, [])
+  function remember(before: Layout) {
+    setPast((h) => [...h.slice(-49), before])
+    setFuture([])
+  }
+  function commit(next: Layout) {
+    remember(layout)
+    setLayout(next)
+  }
+  function travel(back: boolean) {
+    const stack = back ? past : future
+    const next = stack.at(-1)
+    if (!next) return
+    if (back) {
+      setPast(stack.slice(0, -1))
+      setFuture([...future, layout])
+    } else {
+      setFuture(stack.slice(0, -1))
+      setPast([...past, layout])
+    }
+    setLayout(next)
+    select('')
+  }
+  function change(p: Panel, transient = false) {
+    const next = { ...layout, panels: layout.panels.map((item) => (item.id === p.id ? p : item)) }
+    if (transient) setLayout(next)
+    else commit(next)
+  }
+  function connect(end: End) {
+    if (!pending || pending.portId === end.portId) {
+      select(end.portId)
+      if (!wireAt(layout, end.portId) && !pending) setPending(end)
+      return
+    }
+    const next = patch(layout, pending, end)
+    if (next === layout) {
+      setMessage('Port occupied. Choose a free socket.')
+      return
+    }
+    commit(next)
+    select(next.wires[next.wires.length - 1].id)
+  }
+  const edit: Actions = {
+    layout,
+    selected,
+    pending,
+    select,
+    connect,
+    change,
+    begin: () => {
+      start.current = layout
+    },
+    finish: () => {
+      if (start.current) remember(start.current)
+      start.current = null
+    },
+  }
+
+  function addPanel() {
+    const rect = board.current?.getBoundingClientRect()
+    if (!rect) return
+    const center = flow.screenToFlowPosition({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 })
+    const p: Panel = {
+      id: generateUUID(),
+      name: 'Device ' + (layout.panels.length + 1),
+      x: center.x - 160,
+      y: center.y - 120,
+      width: 320,
+      height: 240,
+      ports: [],
+    }
+    while (layout.panels.some((other) => other.x === p.x && other.y === p.y)) {
+      p.x += 30
+      p.y += 30
+    }
+    commit({ ...layout, panels: [...layout.panels, p] })
+    select(p.id)
+  }
+  function addPort(kind: Kind) {
+    if (!panel) return
+    const spot = vacant(panel)
+    if (!spot) {
+      setMessage('Make the panel larger to fit another socket.')
+      return
+    }
+    const q = { ...spot, id: generateUUID(), kind, label: kind, angle: 0 }
+    change({ ...panel, ports: [...panel.ports, q] })
+    select(q.id)
+  }
+  function updateWire(changes: Partial<Wire>) {
+    commit({ ...layout, wires: layout.wires.map((w) => (w.id === selected ? { ...w, ...changes } : w)) })
+  }
+  function describe(end: End) {
+    const found = endpoint(layout, end)
+    return found ? found.panel.name + ' / ' + found.port.label : '—'
+  }
+  function reset() {
+    commit(initial(key + '.example'))
+    select('')
+    setTimeout(() => void flow.fitView({ padding: 0.12 }), 100)
+  }
+  return (
+    <main className="physical">
+      <nav>
+        <a href="./" title="HomeLable">
+          <img src="./favicon.svg" width="27" alt="HomeLable" />
+        </a>
+        <strong>Physical</strong>
+        <small>{saved ? 'Local preview' : 'Storage unavailable'}</small>
+        <div className="flex-1" />
+        <button title="Undo" disabled={!past.length} onClick={() => travel(true)}>
+          <Undo2 size={17} />
+        </button>
+        <button title="Redo" disabled={!future.length} onClick={() => travel(false)}>
+          <Redo2 size={17} />
+        </button>
+        <button onClick={reset}>Reset example</button>
+        <button className="accent" onClick={addPanel}>
+          <Plus size={16} /> Device
+        </button>
+      </nav>
+      <div className="board" ref={board}>
+        <Canvas edit={edit} />
+        <div role="status" className="hint">
+          {message ||
+            (source
+              ? 'From ' + describe(pending) + ' · Select a second port'
+              : 'Drag to move · Click two free ports to connect')}
+          {(pending || message) && (
+            <button title="Cancel" onClick={() => select('')}>
+              <X size={15} />
+            </button>
+          )}
+        </div>
+      </div>
+      <aside>
+        {(wire || panel) && (
+          <div className="section-title">
+            {wire ? 'Cable' : 'Device'}
+            <button title="Close" onClick={() => select('')}>
+              <X size={16} />
+            </button>
+          </div>
+        )}
+        {panel && (
+          <>
+            <input
+              aria-label="Device name"
+              maxLength={32}
+              value={panel.name}
+              onChange={(e) => change({ ...panel, name: e.target.value })}
+            />
+            {port && (
+              <>
+                <div className="section-title">
+                  {port.kind} · Port label
+                  <button
+                    title="Rotate port"
+                    onClick={() =>
+                      change({
+                        ...panel,
+                        ports: panel.ports.map((q) =>
+                          q === port ? { ...q, angle: (q.angle + 90) % 360 } : q,
+                        ),
+                      })
+                    }
+                  >
+                    <RotateCw size={16} />
+                  </button>
+                </div>
+                <input
+                  aria-label="Port label"
+                  value={port.label}
+                  maxLength={40}
+                  onChange={(e) =>
+                    change({
+                      ...panel,
+                      ports: panel.ports.map((q) => (q === port ? { ...q, label: e.target.value } : q)),
+                    })
+                  }
+                />
+                {current && (
+                  <button onClick={() => select(current.id)}>
+                    <Cable size={16} /> {current.label} · Edit cable
+                  </button>
+                )}
+              </>
+            )}
+            <div className="section-title">Add port</div>
+            <div className="palette">
+              {kinds.map((k) => (
+                <button key={k} onClick={() => addPort(k)}>
+                  <Connector kind={k} />
+                  {k}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        {wire && (
+          <>
+            <p>
+              {describe(wire.from)}
+              <br />↔ {describe(wire.to)}
+            </p>
+            <label>
+              Label
+              <input
+                value={wire.label}
+                maxLength={30}
+                onChange={(e) => updateWire({ label: e.target.value })}
+              />
+            </label>
+            <label>
+              Description
+              <textarea value={wire.note} rows={3} onChange={(e) => updateWire({ note: e.target.value })} />
+            </label>
+            <div className="swatches">
+              {colors.map((color) => (
+                <button
+                  key={color}
+                  title={color}
+                  style={{ background: color }}
+                  aria-pressed={wire.color === color}
+                  onClick={() => updateWire({ color })}
+                />
+              ))}
+            </div>
+          </>
+        )}
+        {selected && (
+          <button
+            className="remove"
+            onClick={() => {
+              commit(remove(layout, selected))
+              select('')
+            }}
+          >
+            {wire ? 'Disconnect' : port ? 'Remove port' : 'Remove device'}
+          </button>
+        )}
+        <div className="section-title">Devices · {layout.panels.length}</div>
+        {layout.panels.map((p) => (
+          <button className="line" key={p.id} onClick={() => select(p.id)}>
+            {p.name}
+            <small>{p.ports.length} ports</small>
+          </button>
+        ))}
+        <div className="section-title">Cables · {layout.wires.length}</div>
+        {layout.wires.map((w) => (
+          <button className="run" key={w.id} onClick={() => select(w.id)}>
+            <b style={{ color: w.color }}>{w.label || 'Cable'}</b>
+            <span>
+              {describe(w.from)}
+              <br />
+              {describe(w.to)}
+            </span>
+          </button>
+        ))}
+        {!selected && (
+          <p>
+            Click a device to add ports. Drag its lower corner to resize. Select a cable to label or
+            disconnect it. Changes stay in this browser.
+          </p>
+        )}
+      </aside>
+    </main>
+  )
+}
+
+export default function Physical() {
+  return (
+    <ReactFlowProvider>
+      <Editor />
+    </ReactFlowProvider>
+  )
+}

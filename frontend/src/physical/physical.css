@@ -1,0 +1,278 @@
+.physical {
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 264px;
+  grid-template-rows: 56px minmax(0, 1fr);
+  background: #0b1017;
+  color: #e3edf6;
+  font:
+    14px 'Inter Variable',
+    sans-serif;
+  color-scheme: dark;
+  --edge: #2b3846;
+  --cyan: #4bd6ff;
+}
+.physical nav,
+.physical aside {
+  background: #121922;
+  padding: 0 16px;
+}
+.physical nav,
+.physical .section-title,
+.physical header,
+.physical .hint,
+.physical .swatches {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.physical nav {
+  grid-column: 1/-1;
+  border-bottom: 1px solid var(--edge);
+}
+.physical nav strong {
+  font-size: 17px;
+}
+.physical small,
+.physical .section-title {
+  font: 11px monospace;
+  letter-spacing: 0.04em;
+  color: #9badbe;
+}
+.physical nav small {
+  color: var(--cyan);
+  background: #123343;
+  border-radius: 4px;
+  padding: 4px 7px;
+}
+.physical button {
+  cursor: pointer;
+}
+.physical :is(nav, aside) button,
+.physical .hint button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 6px;
+  padding: 8px;
+  font-size: 13px;
+}
+.physical :is(nav, aside, .hint) button:hover {
+  background: #263545;
+}
+.physical button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.physical nav button.accent {
+  background: var(--cyan);
+  color: #08202b;
+  font-weight: 650;
+  padding-inline: 14px;
+}
+.physical .board {
+  position: relative;
+  min-width: 0;
+}
+.physical .hint {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 1px solid var(--edge);
+  background: #121b26ee;
+  border-radius: 30px;
+  font-size: 12px;
+  padding: 9px 16px;
+  z-index: 10;
+  color: #c1d0df;
+  width: max-content;
+  max-width: 78%;
+}
+.physical aside {
+  border-left: 1px solid var(--edge);
+  overflow: auto;
+  padding-bottom: 24px;
+  overflow-wrap: anywhere;
+}
+.physical .section-title,
+.physical header,
+.physical aside .line {
+  justify-content: space-between;
+}
+.physical .section-title {
+  margin: 18px 0 9px;
+  padding-top: 15px;
+  border-top: 1px solid var(--edge);
+  text-transform: uppercase;
+}
+.physical .section-title:first-child {
+  border: 0;
+  padding: 0;
+}
+.physical aside .line,
+.physical aside .run {
+  width: 100%;
+  text-align: left;
+  padding: 10px 4px;
+}
+.physical aside .run {
+  justify-content: flex-start;
+  line-height: 1.55;
+  font-size: 12px;
+  gap: 12px;
+}
+.physical .run b {
+  font: bold 14px monospace;
+  min-width: 26px;
+  max-width: 35%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.physical aside p,
+.physical aside label {
+  display: block;
+  color: #a6b8cb;
+  font-size: 13px;
+  margin: 16px 0;
+  line-height: 1.55;
+}
+.physical :is(input, textarea) {
+  display: block;
+  color: white;
+  padding: 8px;
+  width: 100%;
+  background: #090f16;
+  border-radius: 6px;
+  border: 1px solid var(--edge);
+  margin: 5px 0;
+}
+.physical aside .remove {
+  color: #ff95a6;
+  margin-top: 12px;
+}
+.physical .palette {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+.physical .palette button {
+  flex-direction: column;
+  background: #19232f;
+  font-size: 11px;
+}
+.physical .palette svg {
+  width: 34px;
+  height: 24px;
+}
+.physical .swatches button {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+.physical [aria-pressed='true'] {
+  outline: 1px solid white;
+  outline-offset: 3px;
+}
+.physical .rear {
+  position: relative;
+  border: 2px solid #485665;
+  border-radius: 14px;
+  box-shadow:
+    0 12px 25px #0005,
+    inset 0 0 0 5px #1a232e;
+  background:
+    radial-gradient(circle, #131b24 1px, transparent 1.4px) 0 0/7px 7px,
+    linear-gradient(115deg, #344251, #222d39);
+  color: white;
+}
+.physical .rear.active {
+  border-color: var(--cyan);
+}
+.physical header {
+  background: #1b2633;
+  height: 44px;
+  padding: 0 16px;
+  box-shadow: 0 1px #526172;
+  border-radius: 12px 12px 0 0;
+  font-weight: 600;
+}
+.physical header span,
+.physical .socket span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.physical header small {
+  flex-shrink: 0;
+}
+.physical .socket,
+.physical .grip {
+  position: absolute;
+  touch-action: none;
+}
+.physical .socket {
+  transform: translate(calc(-50% - 2px), calc(-50% - 2px));
+  width: 56px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  background: #15202b;
+  border-radius: 6px;
+  border: 2px solid #566575;
+  box-shadow:
+    0 2px 3px #0008,
+    inset 0 0 6px #0008;
+}
+.physical .socket span {
+  position: absolute;
+  top: 100%;
+  margin-top: 3px;
+  max-width: 72px;
+  font: 11px monospace;
+  background: #15202b;
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+.physical .socket:hover,
+.physical .socket.focus {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+.physical .grip {
+  bottom: 1px;
+  right: 3px;
+  color: #b1c2d3;
+  cursor: nwse-resize;
+  padding: 4px;
+}
+.physical .wire-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.physical .wire {
+  cursor: pointer;
+  font: bold 14px monospace;
+}
+@media (max-width: 800px) {
+  .physical {
+    grid-template-columns: 100%;
+    grid-template-rows: 52px 55dvh 1fr;
+  }
+  .physical nav {
+    padding: 4px;
+    gap: 2px;
+  }
+  .physical nav small,
+  .physical nav a {
+    display: none;
+  }
+  .physical .hint {
+    font-size: 10px;
+    left: 55%;
+  }
+}
