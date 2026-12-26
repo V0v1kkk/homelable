@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { ReactFlowProvider, useReactFlow } from '@xyflow/react'
-import { Cable, Plus, Redo2, RotateCw, Undo2, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { isTypingTarget } from '@/utils/keyboard'
+import { Trash2, Cable, Plus, Redo2, RotateCw, Undo2, X } from 'lucide-react'
 import { generateUUID } from '@/utils/uuid'
 import { Canvas, type Actions } from './Canvas'
 import {
@@ -21,7 +23,8 @@ import {
 import { Connector } from './Connector'
 import './physical.css'
 
-const key = 'homelable.physical.preview.v1'
+const drawing = new URLSearchParams(location.search).get('physical')
+const key = 'homelable.physical.preview.v1' + (drawing ? '/' + drawing : '')
 function initial(storageKey = key): Layout {
   try {
     const saved = localStorage.getItem(storageKey)
@@ -66,13 +69,6 @@ function Editor() {
     setSelected(id)
     setPending(undefined)
   }
-  useEffect(() => {
-    function escape(e: KeyboardEvent) {
-      if (e.key === 'Escape') select('')
-    }
-    window.addEventListener('keydown', escape)
-    return () => window.removeEventListener('keydown', escape)
-  }, [])
   function remember(before: Layout) {
     setPast((h) => [...h.slice(-49), before])
     setFuture([])
@@ -81,6 +77,25 @@ function Editor() {
     remember(layout)
     setLayout(next)
   }
+  function deleteSelection() {
+    if (!selected) return
+    const name = port?.label ?? panel?.name
+    if (!wire && !confirm('Delete "' + name + '" and any attached cables?')) return
+    commit(remove(layout, selected))
+    select('')
+  }
+  useEffect(() => {
+    function shortcuts(e: KeyboardEvent) {
+      if (isTypingTarget(e) || e.defaultPrevented) return
+      if (e.key === 'Escape') select('')
+      if (selected && !e.repeat && (e.key === 'Delete' || e.key === 'Backspace')) {
+        e.preventDefault()
+        deleteSelection()
+      }
+    }
+    window.addEventListener('keydown', shortcuts)
+    return () => window.removeEventListener('keydown', shortcuts)
+  })
   function travel(back: boolean) {
     const stack = back ? past : future
     const next = stack.at(-1)
@@ -182,6 +197,17 @@ function Editor() {
         <strong>Physical</strong>
         <small>{saved ? 'Local preview' : 'Storage unavailable'}</small>
         <div className="flex-1" />
+        {wire && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-destructive"
+            title="Unplug the selected cable (Delete)"
+            onClick={deleteSelection}
+          >
+            <Trash2 size={14} /> Unplug
+          </Button>
+        )}
         <button title="Undo" disabled={!past.length} onClick={() => travel(true)}>
           <Undo2 size={17} />
         </button>
@@ -208,134 +234,139 @@ function Editor() {
         </div>
       </div>
       <aside>
-        {(wire || panel) && (
-          <div className="section-title">
-            {wire ? 'Cable' : 'Device'}
-            <button title="Close" onClick={() => select('')}>
-              <X size={16} />
-            </button>
-          </div>
-        )}
-        {panel && (
-          <>
-            <input
-              aria-label="Device name"
-              maxLength={32}
-              value={panel.name}
-              onChange={(e) => change({ ...panel, name: e.target.value })}
-            />
-            {port && (
-              <>
-                <div className="section-title">
-                  {port.kind} · Port label
-                  <button
-                    title="Rotate port"
-                    onClick={() =>
+        <div className="properties" key={selected}>
+          {(wire || panel) && (
+            <div className="section-title">
+              {wire ? 'Cable' : 'Device'}
+              <button title="Close" onClick={() => select('')}>
+                <X size={16} />
+              </button>
+            </div>
+          )}
+          {panel && (
+            <>
+              <input
+                aria-label="Device name"
+                maxLength={32}
+                value={panel.name}
+                onChange={(e) => change({ ...panel, name: e.target.value })}
+              />
+              {port && (
+                <>
+                  <div className="section-title">
+                    {port.kind} · Port label
+                    <button
+                      title="Rotate port"
+                      onClick={() =>
+                        change({
+                          ...panel,
+                          ports: panel.ports.map((q) =>
+                            q === port ? { ...q, angle: (q.angle + 90) % 360 } : q,
+                          ),
+                        })
+                      }
+                    >
+                      <RotateCw size={16} />
+                    </button>
+                  </div>
+                  <input
+                    aria-label="Port label"
+                    value={port.label}
+                    maxLength={40}
+                    onChange={(e) =>
                       change({
                         ...panel,
-                        ports: panel.ports.map((q) =>
-                          q === port ? { ...q, angle: (q.angle + 90) % 360 } : q,
-                        ),
+                        ports: panel.ports.map((q) => (q === port ? { ...q, label: e.target.value } : q)),
                       })
                     }
-                  >
-                    <RotateCw size={16} />
+                  />
+                  {current && (
+                    <button onClick={() => select(current.id)}>
+                      <Cable size={16} /> {current.label} · Edit cable
+                    </button>
+                  )}
+                </>
+              )}
+              <div className="section-title">Add port</div>
+              <div className="palette">
+                {kinds.map((k) => (
+                  <button key={k} onClick={() => addPort(k)}>
+                    <Connector kind={k} />
+                    {k}
                   </button>
-                </div>
+                ))}
+              </div>
+            </>
+          )}
+          {wire && (
+            <>
+              <p>
+                {describe(wire.from)}
+                <br />↔ {describe(wire.to)}
+              </p>
+              <label>
+                Label
                 <input
-                  aria-label="Port label"
-                  value={port.label}
-                  maxLength={40}
-                  onChange={(e) =>
-                    change({
-                      ...panel,
-                      ports: panel.ports.map((q) => (q === port ? { ...q, label: e.target.value } : q)),
-                    })
-                  }
+                  value={wire.label}
+                  maxLength={30}
+                  onChange={(e) => updateWire({ label: e.target.value })}
                 />
-                {current && (
-                  <button onClick={() => select(current.id)}>
-                    <Cable size={16} /> {current.label} · Edit cable
-                  </button>
-                )}
-              </>
-            )}
-            <div className="section-title">Add port</div>
-            <div className="palette">
-              {kinds.map((k) => (
-                <button key={k} onClick={() => addPort(k)}>
-                  <Connector kind={k} />
-                  {k}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-        {wire && (
-          <>
+              </label>
+              <label>
+                Description
+                <textarea value={wire.note} rows={3} onChange={(e) => updateWire({ note: e.target.value })} />
+              </label>
+              <div className="swatches">
+                {colors.map((color) => (
+                  <button
+                    key={color}
+                    title={color}
+                    style={{ background: color }}
+                    aria-pressed={wire.color === color}
+                    onClick={() => updateWire({ color })}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+          <div className="section-title">Devices · {layout.panels.length}</div>
+          {layout.panels.map((p) => (
+            <button className="line" key={p.id} onClick={() => select(p.id)}>
+              {p.name}
+              <small>{p.ports.length} ports</small>
+            </button>
+          ))}
+          <div className="section-title">Cables · {layout.wires.length}</div>
+          {layout.wires.map((w) => (
+            <button className="run" key={w.id} onClick={() => select(w.id)}>
+              <b style={{ color: w.color }}>{w.label || 'Cable'}</b>
+              <span>
+                {describe(w.from)}
+                <br />
+                {describe(w.to)}
+              </span>
+            </button>
+          ))}
+          {!selected && (
             <p>
-              {describe(wire.from)}
-              <br />↔ {describe(wire.to)}
+              Click a device to add ports. Drag its lower corner to resize. Select a cable to label or
+              disconnect it. Changes stay in this browser.
             </p>
-            <label>
-              Label
-              <input
-                value={wire.label}
-                maxLength={30}
-                onChange={(e) => updateWire({ label: e.target.value })}
-              />
-            </label>
-            <label>
-              Description
-              <textarea value={wire.note} rows={3} onChange={(e) => updateWire({ note: e.target.value })} />
-            </label>
-            <div className="swatches">
-              {colors.map((color) => (
-                <button
-                  key={color}
-                  title={color}
-                  style={{ background: color }}
-                  aria-pressed={wire.color === color}
-                  onClick={() => updateWire({ color })}
-                />
-              ))}
-            </div>
-          </>
-        )}
+          )}
+        </div>
         {selected && (
-          <button
-            className="remove"
-            onClick={() => {
-              commit(remove(layout, selected))
-              select('')
-            }}
-          >
-            {wire ? 'Disconnect' : port ? 'Remove port' : 'Remove device'}
-          </button>
-        )}
-        <div className="section-title">Devices · {layout.panels.length}</div>
-        {layout.panels.map((p) => (
-          <button className="line" key={p.id} onClick={() => select(p.id)}>
-            {p.name}
-            <small>{p.ports.length} ports</small>
-          </button>
-        ))}
-        <div className="section-title">Cables · {layout.wires.length}</div>
-        {layout.wires.map((w) => (
-          <button className="run" key={w.id} onClick={() => select(w.id)}>
-            <b style={{ color: w.color }}>{w.label || 'Cable'}</b>
-            <span>
-              {describe(w.from)}
-              <br />
-              {describe(w.to)}
-            </span>
-          </button>
-        ))}
-        {!selected && (
-          <p>
-            Click a device to add ports. Drag its lower corner to resize. Select a cable to label or
-            disconnect it. Changes stay in this browser.
-          </p>
+          <footer>
+            <Button
+              size="sm"
+              variant={wire ? 'ghost' : 'destructive'}
+              className="remove w-full"
+              onClick={deleteSelection}
+              title="Delete / Backspace"
+            >
+              <Trash2 size={14} />
+              {wire ? 'Unplug cable' : port ? 'Delete port' : 'Delete device'}
+            </Button>
+          </footer>
         )}
       </aside>
     </main>
