@@ -13,3 +13,12 @@ From the frontend directory, run `npm ci` and `VITE_STANDALONE=true npm run dev`
 Use a different query value (for example `?physical=desk`) to keep a separate drawing. Use the same URL, browser profile and origin to reopen your drawing. Clearing site data removes it. No sync, inventory integration or export is provided. Cable curves do not avoid intervening objects automatically.
 
 Run `npm test -- src/physical` for the model tests.
+
+## Editing a device
+
+Select its header to open Appearance, Panels, Decorations and Add port. Use Layers to reach small or covered elements. A mounting panel sits behind decorations and ports. Drag a part to move it, select it and drag its corner to resize, or enter coordinates and dimensions in pixels. Press Enter or leave a numeric field to apply it. The origin is the upper left of the device, including its 44 pixel header. Changes that would place elements outside the device or collide with another socket are rejected.
+
+- Place a mounting panel behind sockets and choose **Group ports inside**. It picks up unassigned, unlocked ports whose centers are within the panel. **Ungroup ports** releases unlocked members.
+- For an individual port or decoration, choose **Mounting panel** in its inspector. A decoration must fit entirely inside. Select **None** to release it. Moving a mount translates all members and connected cable ends. Removing a mount leaves its members and cables in place.
+- Use **Lock** on a device, mount, decoration or socket to protect it relative to its parent. Select the parent to unlock inherited locks. **Lock layout** protects the entire drawing while leaving patching and cable editing available. **Unlock layout** preserves individual locks.
+- Old drawings without parts or appearance fields remain usable. All parts, group references and locks are stored with the drawing.

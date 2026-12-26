@@ -10,7 +10,18 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { Connector } from './Connector'
-import { endpoint, place, wireAt, type End, type Layout, type Panel, type Point, type Socket } from './model'
+import { PartView } from './Parts'
+import {
+  locked,
+  endpoint,
+  place,
+  wireAt,
+  type End,
+  type Layout,
+  type Panel,
+  type Point,
+  type Socket,
+} from './model'
 
 export interface Actions {
   layout: Layout
@@ -30,7 +41,12 @@ function RearPanel({ data }: NodeProps<CaseNode>) {
   const flow = useReactFlow()
   const origin = useRef<Point | null>(null)
   const moved = useRef(false)
-  const active = panel.id === edit.selected || panel.ports.some((q) => q.id === edit.selected)
+  const parts = panel.parts ?? []
+  const fixed = edit.layout.patchOnly || panel.locked
+  const active =
+    parts.some((t) => t.id === edit.selected) ||
+    panel.id === edit.selected ||
+    panel.ports.some((q) => q.id === edit.selected)
 
   function start(e: PointerEvent<HTMLButtonElement>) {
     if (e.button !== 0) return
@@ -39,7 +55,8 @@ function RearPanel({ data }: NodeProps<CaseNode>) {
     moved.current = false
   }
   function drag(e: PointerEvent<HTMLButtonElement>, port?: Socket) {
-    if (!origin.current || !e.currentTarget.hasPointerCapture(e.pointerId)) return
+    if (fixed || locked(panel, port) || !origin.current || !e.currentTarget.hasPointerCapture(e.pointerId))
+      return
     if (!moved.current) {
       if (Math.hypot(e.clientX - origin.current.x, e.clientY - origin.current.y) < 4) return
       moved.current = true
@@ -60,8 +77,18 @@ function RearPanel({ data }: NodeProps<CaseNode>) {
       edit.change(
         {
           ...panel,
-          width: Math.max(220, ...panel.ports.map((q) => q.x + 40), Math.round(x / 10) * 10),
-          height: Math.max(160, ...panel.ports.map((q) => q.y + 45), Math.round(y / 10) * 10),
+          width: Math.max(
+            220,
+            ...parts.map((t) => t.x + t.width),
+            ...panel.ports.map((q) => q.x + 40),
+            Math.round(x / 10) * 10,
+          ),
+          height: Math.max(
+            160,
+            ...parts.map((t) => t.y + t.height),
+            ...panel.ports.map((q) => q.y + 45),
+            Math.round(y / 10) * 10,
+          ),
         },
         true,
       )
@@ -74,13 +101,22 @@ function RearPanel({ data }: NodeProps<CaseNode>) {
   return (
     <section
       className={'rear ' + (active ? 'active' : '')}
-      style={{ width: panel.width, height: panel.height }}
+      style={{
+        width: panel.width,
+        height: panel.height,
+        background: panel.fill,
+        borderRadius: panel.radius,
+        borderColor: active ? undefined : panel.frame,
+      }}
       onClick={() => edit.select(panel.id)}
     >
       <header>
         <span>{panel.name}</span>
         <small>{panel.ports.length} PORTS</small>
       </header>
+      {[...parts.filter((t) => t.type === 'Panel'), ...parts.filter((t) => t.type !== 'Panel')].map((d) => (
+        <PartView key={d.id} d={d} panel={panel} edit={edit} />
+      ))}
       {panel.ports.map((q) => {
         const wire = wireAt(edit.layout, q.id)
         const focus = edit.selected === q.id || edit.pending?.portId === q.id || edit.selected === wire?.id
@@ -101,21 +137,23 @@ function RearPanel({ data }: NodeProps<CaseNode>) {
             }}
           >
             <Connector kind={q.kind} angle={q.angle} />
-            <span>{q.label}</span>
+            <span style={{ maxWidth: q.label.length > 8 ? 150 : 80 }}>{q.label}</span>
           </button>
         )
       })}
-      <button
-        className="nodrag nopan grip"
-        title="Drag to resize"
-        aria-label="Resize panel"
-        onPointerDown={start}
-        onPointerMove={(e) => drag(e)}
-        onPointerUp={stop}
-        onPointerCancel={stop}
-      >
-        ◢
-      </button>
+      {!fixed && (
+        <button
+          className="nodrag nopan grip"
+          title="Drag to resize"
+          aria-label="Resize panel"
+          onPointerDown={start}
+          onPointerMove={(e) => drag(e)}
+          onPointerUp={stop}
+          onPointerCancel={stop}
+        >
+          ◢
+        </button>
+      )}
     </section>
   )
 }
@@ -189,6 +227,7 @@ export function Canvas({ edit }: { edit: Actions }) {
   const nodes: CaseNode[] = edit.layout.panels.map((panel) => ({
     id: panel.id,
     type: 'panel',
+    draggable: !edit.layout.patchOnly && !panel.locked,
     position: { x: panel.x, y: panel.y },
     width: panel.width,
     height: panel.height,

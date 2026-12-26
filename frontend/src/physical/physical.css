@@ -287,3 +287,104 @@
     left: 55%;
   }
 }
+.physical .rear {
+  overflow: hidden;
+}
+.physical .rear header {
+  border-radius: 0;
+}
+.physical .part {
+  position: absolute;
+  touch-action: none;
+  display: grid;
+  place-items: center;
+  white-space: nowrap;
+  font: bold 14px monospace;
+}
+.physical .part-face {
+  position: absolute;
+  inset: 0;
+  border: 2px solid;
+  overflow: hidden;
+}
+.physical .part-face i {
+  position: absolute;
+  top: 44%;
+  left: 18%;
+  width: 64%;
+  height: 13%;
+  background: #162433;
+  transform: rotate(-35deg);
+}
+.physical .part:hover,
+.physical .part.chosen {
+  outline: 2px dashed var(--cyan);
+  outline-offset: 1px;
+}
+.physical .part-handle {
+  width: 12px;
+  height: 12px;
+  background: var(--cyan);
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  cursor: nwse-resize;
+}
+.physical .finish,
+.physical .geometry,
+.physical .part-tools {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.physical .geometry {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.physical .geometry input {
+  padding: 5px 2px;
+  font: 12px monospace;
+}
+.physical .finish input {
+  height: 34px;
+  padding: 3px;
+}
+.physical .geometry label,
+.physical .finish label {
+  margin: 5px 0;
+  font-size: 12px;
+  text-transform: capitalize;
+}
+.physical .part-tools {
+  grid-template-columns: 1fr 1fr;
+}
+.physical .tool,
+.physical .part-tools button,
+.physical select {
+  width: 100%;
+  background: #1d2937;
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+  padding: 7px;
+}
+.physical .tool {
+  margin: 5px 0;
+}
+.physical nav [aria-pressed='true'],
+.physical .line[aria-pressed='true'] {
+  color: var(--cyan);
+  background: #143041;
+}
+.physical input:disabled,
+.physical fieldset:disabled {
+  opacity: 0.6;
+}
+.physical .socket span {
+  font-size: 12px;
+}
+.physical .rear header small {
+  font-size: 10px;
+}
+.physical nav {
+  overflow-x: auto;
+  white-space: nowrap;
+}

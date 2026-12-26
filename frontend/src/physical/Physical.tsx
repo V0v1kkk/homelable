@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { ReactFlowProvider, useReactFlow } from '@xyflow/react'
 import { Button } from '@/components/ui/button'
 import { isTypingTarget } from '@/utils/keyboard'
-import { Trash2, Cable, Plus, Redo2, RotateCw, Undo2, X } from 'lucide-react'
+import { Inspector } from './Parts'
+import { Lock, LockOpen, Trash2, Cable, Plus, Redo2, RotateCw, Undo2, X } from 'lucide-react'
 import { generateUUID } from '@/utils/uuid'
 import { Canvas, type Actions } from './Canvas'
 import {
+  locked,
   colors,
   endpoint,
   example,
@@ -46,8 +48,13 @@ function Editor() {
   const [future, setFuture] = useState<Layout[]>([])
   const start = useRef<Layout | null>(null)
   const board = useRef<HTMLDivElement>(null)
-  const panel = layout.panels.find((p) => p.id === selected || p.ports.some((q) => q.id === selected))
+  const panel = layout.panels.find(
+    (p) =>
+      p.id === selected || p.parts?.some((d) => d.id === selected) || p.ports.some((q) => q.id === selected),
+  )
   const port = panel?.ports.find((q) => q.id === selected)
+  const part = panel?.parts?.find((d) => d.id === selected)
+  const fixed = !!panel && (layout.patchOnly || locked(panel, part ?? port))
   const wire = layout.wires.find((w) => w.id === selected)
   const current = wireAt(layout, selected)
   const source = pending && endpoint(layout, pending)
@@ -78,9 +85,9 @@ function Editor() {
     setLayout(next)
   }
   function deleteSelection() {
-    if (!selected) return
+    if (!selected || fixed) return
     const name = port?.label ?? panel?.name
-    if (!wire && !confirm('Delete "' + name + '" and any attached cables?')) return
+    if (!wire && !part && !confirm('Delete "' + name + '" and any attached cables?')) return
     commit(remove(layout, selected))
     select('')
   }
@@ -214,8 +221,19 @@ function Editor() {
         <button title="Redo" disabled={!future.length} onClick={() => travel(false)}>
           <Redo2 size={17} />
         </button>
+        <button
+          aria-pressed={!!layout.patchOnly}
+          title="Lock layout while patching"
+          onClick={() => {
+            commit({ ...layout, patchOnly: !layout.patchOnly })
+            select('')
+          }}
+        >
+          {layout.patchOnly ? <Lock size={16} /> : <LockOpen size={16} />}
+          {layout.patchOnly ? 'Unlock layout' : 'Lock layout'}
+        </button>
         <button onClick={reset}>Reset example</button>
-        <button className="accent" onClick={addPanel}>
+        <button className="accent" disabled={layout.patchOnly} onClick={addPanel}>
           <Plus size={16} /> Device
         </button>
       </nav>
@@ -225,7 +243,9 @@ function Editor() {
           {message ||
             (source
               ? 'From ' + describe(pending) + ' · Select a second port'
-              : 'Drag to move · Click two free ports to connect')}
+              : layout.patchOnly
+                ? 'Layout locked · Click two free ports to connect'
+                : 'Drag to move · Click two free ports to connect')}
           {(pending || message) && (
             <button title="Cancel" onClick={() => select('')}>
               <X size={15} />
@@ -247,7 +267,8 @@ function Editor() {
             <>
               <input
                 aria-label="Device name"
-                maxLength={32}
+                disabled={fixed || !!part || !!port}
+                maxLength={64}
                 value={panel.name}
                 onChange={(e) => change({ ...panel, name: e.target.value })}
               />
@@ -256,6 +277,7 @@ function Editor() {
                   <div className="section-title">
                     {port.kind} · Port label
                     <button
+                      disabled={fixed}
                       title="Rotate port"
                       onClick={() =>
                         change({
@@ -270,6 +292,7 @@ function Editor() {
                     </button>
                   </div>
                   <input
+                    disabled={fixed}
                     aria-label="Port label"
                     value={port.label}
                     maxLength={40}
@@ -287,15 +310,25 @@ function Editor() {
                   )}
                 </>
               )}
-              <div className="section-title">Add port</div>
-              <div className="palette">
-                {kinds.map((k) => (
-                  <button key={k} onClick={() => addPort(k)}>
-                    <Connector kind={k} />
-                    {k}
-                  </button>
-                ))}
-              </div>
+              <Inspector p={panel} d={part} q={port} edit={edit}>
+                {!part && (
+                  <>
+                    <div className="section-title">Add port</div>
+                    <div className="palette">
+                      {kinds.map((k) => (
+                        <button
+                          disabled={layout.patchOnly || panel.locked}
+                          key={k}
+                          onClick={() => addPort(k)}
+                        >
+                          <Connector kind={k} />
+                          {k}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </Inspector>
             </>
           )}
           {wire && (
@@ -360,11 +393,12 @@ function Editor() {
               size="sm"
               variant={wire ? 'ghost' : 'destructive'}
               className="remove w-full"
+              disabled={fixed}
               onClick={deleteSelection}
               title="Delete / Backspace"
             >
               <Trash2 size={14} />
-              {wire ? 'Unplug cable' : port ? 'Delete port' : 'Delete device'}
+              {wire ? 'Unplug cable' : part ? 'Delete element' : port ? 'Delete port' : 'Delete device'}
             </Button>
           </footer>
         )}
