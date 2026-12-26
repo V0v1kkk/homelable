@@ -12,6 +12,10 @@ export const kinds = [
   'DP',
   'C14',
   'C13',
+  'Type E',
+  'Coax F',
+  'DC',
+  'Micro USB',
   'Other',
 ] as const
 export type Kind = (typeof kinds)[number]
@@ -26,12 +30,19 @@ export type Panel = Point &
   Appearance & { parts?: Part[]; locked?: boolean } & {
     id: string
     name: string
+    notes?: string
     width: number
     height: number
     ports: Socket[]
   }
-export type Wire = Pick<Cable, 'id' | 'from' | 'to' | 'color'> & { label: string; note: string }
-export type Layout = { patchOnly?: boolean; panels: Panel[]; wires: Wire[] }
+export type Wire = Pick<Cable, 'id' | 'from' | 'to' | 'color'> & {
+  label: string
+  note: string
+  power?: boolean
+  viaY?: number
+}
+export type RecordCard = { id: string; name: string; notes: string }
+export type Layout = { records?: RecordCard[]; patchOnly?: boolean; panels: Panel[]; wires: Wire[] }
 export type End = Wire['from']
 export const colors = ['#51b5ff', '#32dfb0', '#ffb452', '#b69bff', '#ff788c', '#eff4ff']
 
@@ -64,6 +75,9 @@ export function patch(layout: Layout, from: End, to: End): Layout {
   const wire = {
     id: generateUUID(),
     label: 'C' + i,
+    power: [from, to].some((end) =>
+      ['C13', 'C14', 'Type E', 'DC'].includes(endpoint(layout, end)!.port.kind),
+    ),
     note: '',
     from,
     to,

@@ -24,6 +24,7 @@ import {
 } from './model'
 
 export interface Actions {
+  filter: string
   layout: Layout
   selected: string
   pending?: End
@@ -160,21 +161,25 @@ function RearPanel({ data }: NodeProps<CaseNode>) {
 
 const nodeTypes = { panel: RearPanel }
 
-function Wiring({ layout, selected, select }: Actions) {
+function Wiring({ layout, selected, select, filter }: Actions) {
   return (
     <ViewportPortal>
       <svg className="wire-layer" width="1" height="1" overflow="visible">
         {layout.wires.map((w) => {
+          if (filter !== 'All' && (filter === 'Power') !== !!w.power) return null
           const a = endpoint(layout, w.from),
             b = endpoint(layout, w.to)
           if (!a || !b) return null
           const vertical = Math.abs(b.x - a.x) < Math.abs(b.y - a.y)
           const x = (a.x + b.x) / 2,
             y = (a.y + b.y) / 2
-          const bend = vertical ? 75 : 0
-          const path = vertical
-            ? `M${a.x} ${a.y} C${a.x + 100} ${a.y} ${b.x + 100} ${b.y} ${b.x} ${b.y}`
-            : `M${a.x} ${a.y} C${x} ${a.y} ${x} ${b.y} ${b.x} ${b.y}`
+          const bend = vertical && w.viaY === undefined ? 75 : 0
+          const path =
+            w.viaY !== undefined
+              ? ['M', a.x, a.y, 'h', 65, 'V', w.viaY, 'H', b.x - 65, 'V', b.y, 'h', 65].join(' ')
+              : vertical
+                ? `M${a.x} ${a.y} C${a.x + 100} ${a.y} ${b.x + 100} ${b.y} ${b.x} ${b.y}`
+                : `M${a.x} ${a.y} C${x} ${a.y} ${x} ${b.y} ${b.x} ${b.y}`
           const focus = [w.id, a.port.id, b.port.id].includes(selected)
           const width = Math.max(46, w.label.length * 8.6 + 20)
           return (
@@ -201,7 +206,10 @@ function Wiring({ layout, selected, select }: Actions) {
               {[a, b].map((end) => (
                 <circle key={end.port.id} cx={end.x} cy={end.y} r="5" fill={w.color} />
               ))}
-              <g transform={'translate(' + (x + bend) + ',' + y + ')'} style={{ pointerEvents: 'all' }}>
+              <g
+                transform={'translate(' + (x + bend) + ',' + (w.viaY ?? y) + ')'}
+                style={{ pointerEvents: 'all' }}
+              >
                 <rect
                   x={-width / 2}
                   y="-13"

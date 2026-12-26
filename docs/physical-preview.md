@@ -22,3 +22,9 @@ Select its header to open Appearance, Panels, Decorations and Add port. Use Laye
 - For an individual port or decoration, choose **Mounting panel** in its inspector. A decoration must fit entirely inside. Select **None** to release it. Moving a mount translates all members and connected cable ends. Removing a mount leaves its members and cables in place.
 - Use **Lock** on a device, mount, decoration or socket to protect it relative to its parent. Select the parent to unlock inherited locks. **Lock layout** protects the entire drawing while leaving patching and cable editing available. **Unlock layout** preserves individual locks.
 - Old drawings without parts or appearance fields remain usable. All parts, group references and locks are stored with the drawing.
+
+## Inventory and power
+
+Open **Inventory** or select **Device details** in the inspector. Search names, notes, port labels and cable descriptions. Expand the ports summary to jump to a port or cable. **Add record** creates a reference without placing hardware on the canvas. Notes accept text, heading lines starting with # and bundled image references such as `![Rear view](./rear.png)`. Notes and records use the same local storage as the drawing. Do not store credentials.
+
+The cable layer selector filters paths. Connections remain occupied when their layer is hidden. New links involving C13, C14, DC or Type E default to Power. Select a cable to change its layer, or set a horizontal route at a specific Y coordinate. Clear the route field to restore automatic curves. These are drawing conventions only. They do not validate electrical compatibility or read live device state.

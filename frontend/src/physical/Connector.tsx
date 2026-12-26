@@ -67,6 +67,37 @@ function Jack({ kind }: { kind: Kind }) {
           />
         </>
       )
+    case 'Type E':
+      return (
+        <>
+          <circle cx="22" cy="16" r="15" fill="#dbe5ea" stroke="#718691" />
+          <circle cx="15" cy="18" r="3.1" />
+          <circle cx="29" cy="18" r="3.1" />
+          <circle cx="22" cy="8" r="3" fill="#cfad61" stroke="#68583a" />
+        </>
+      )
+    case 'Coax F':
+      return (
+        <>
+          <path d="M7 16 15 3H29L37 16 29 29H15Z" fill="#55697d" />
+          <circle cx="22" cy="16" r="10" strokeWidth="3" />
+          <circle cx="22" cy="16" r="3" stroke="#e9b766" />
+        </>
+      )
+    case 'Micro USB':
+      return (
+        <>
+          <path d="M8 11H36L39 21H5Z" />
+          <path d="M13 16H31" strokeWidth="3" />
+        </>
+      )
+    case 'DC':
+      return (
+        <>
+          <circle cx="22" cy="16" r="13" />
+          <circle cx="22" cy="16" r="5" fill="#ecbd6c" />
+        </>
+      )
     case 'Other':
       return (
         <>

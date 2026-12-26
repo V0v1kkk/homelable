@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ReactFlowProvider, useReactFlow } from '@xyflow/react'
 import { Button } from '@/components/ui/button'
 import { isTypingTarget } from '@/utils/keyboard'
+import { Inventory } from './Inventory'
 import { Inspector } from './Parts'
 import { Lock, LockOpen, Trash2, Cable, Plus, Redo2, RotateCw, Undo2, X } from 'lucide-react'
 import { generateUUID } from '@/utils/uuid'
@@ -39,6 +40,8 @@ function initial(storageKey = key): Layout {
 
 function Editor() {
   const flow = useReactFlow()
+  const [filter, setFilter] = useState('All')
+  const [reading, read] = useState<string>()
   const [layout, setLayout] = useState(initial)
   const [selected, setSelected] = useState('')
   const [pending, setPending] = useState<End>()
@@ -74,6 +77,8 @@ function Editor() {
   function select(id: string) {
     setMessage('')
     setSelected(id)
+    const target = layout.wires.find((w) => w.id === id)
+    if (target && filter !== 'All' && (filter === 'Power') !== !!target.power) setFilter('All')
     setPending(undefined)
   }
   function remember(before: Layout) {
@@ -134,10 +139,12 @@ function Editor() {
       return
     }
     commit(next)
+    setFilter('All')
     select(next.wires[next.wires.length - 1].id)
   }
   const edit: Actions = {
     layout,
+    filter,
     selected,
     pending,
     select,
@@ -197,12 +204,36 @@ function Editor() {
   }
   return (
     <main className="physical">
+      {reading !== undefined && (
+        <Inventory
+          layout={layout}
+          initial={reading}
+          close={() => read(undefined)}
+          commit={commit}
+          select={select}
+        />
+      )}
       <nav>
         <a href="./" title="HomeLable">
           <img src="./favicon.svg" width="27" alt="HomeLable" />
         </a>
         <strong>Physical</strong>
         <small>{saved ? 'Local preview' : 'Storage unavailable'}</small>
+        <button className="book" onClick={() => read(panel?.id ?? '')}>
+          Inventory
+        </button>
+        <select
+          aria-label="Cable layer"
+          value={filter}
+          onChange={(e) => {
+            select('')
+            setFilter(e.target.value)
+          }}
+        >
+          <option value="All">All cables</option>
+          <option value="Data">Data</option>
+          <option value="Power">Power</option>
+        </select>
         <div className="flex-1" />
         {wire && (
           <Button
@@ -272,6 +303,9 @@ function Editor() {
                 value={panel.name}
                 onChange={(e) => change({ ...panel, name: e.target.value })}
               />
+              <button className="tool" onClick={() => read(panel.id)}>
+                Device details
+              </button>
               {port && (
                 <>
                   <div className="section-title">
@@ -348,6 +382,30 @@ function Editor() {
               <label>
                 Description
                 <textarea value={wire.note} rows={3} onChange={(e) => updateWire({ note: e.target.value })} />
+              </label>
+              <label>
+                Layer
+                <select
+                  value={wire.power ? 'Power' : 'Data'}
+                  onChange={(e) => {
+                    setFilter('All')
+                    updateWire({ power: e.target.value === 'Power' })
+                  }}
+                >
+                  <option>Data</option>
+                  <option>Power</option>
+                </select>
+              </label>
+              <label>
+                Route via Y · blank for auto
+                <input
+                  type="number"
+                  placeholder="Auto"
+                  value={wire.viaY ?? ''}
+                  onChange={(e) =>
+                    updateWire({ viaY: e.target.value === '' ? undefined : e.target.valueAsNumber })
+                  }
+                />
               </label>
               <div className="swatches">
                 {colors.map((color) => (

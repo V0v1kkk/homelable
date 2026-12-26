@@ -39,3 +39,18 @@ describe('physical patching', () => {
     expect(vacant(panel)).toEqual({ x: 45, y: 85 })
   })
 })
+
+describe('physical inventory', () => {
+  it('classifies a mains lead as power and preserves the catalogue when unplugged', () => {
+    const scene = example()
+    const [a, b] = scene.panels
+    a.ports[0].kind = 'Type E'
+    b.ports[0].kind = 'C14'
+    scene.records = [{ id: 'one', name: 'Reference', notes: 'Manual' }]
+    const [from, to] = [a, b].map((p) => ({ deviceId: p.id, portId: p.ports[0].id }))
+    const next = patch(scene, from, to)
+    expect(next.wires[0].power).toBe(false)
+    expect(next.wires[1].power).toBe(true)
+    expect(remove(next, next.wires[1].id).records).toEqual(scene.records)
+  })
+})
